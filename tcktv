@@ -1,0 +1,828 @@
+
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>tcktv · стримы как на Twitch</title>
+  <!-- Font Awesome для иконок (как в Twitch) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: #0e0e10;
+      color: #efeff1;
+      line-height: 1.5;
+    }
+
+    /* ----- Стилизация скроллбара (тёмная тема) ----- */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #1f1f23; }
+    ::-webkit-scrollbar-thumb { background: #464649; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: #5c5c61; }
+
+    /* ----- Основная структура ----- */
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 100%;
+    }
+
+    /* ----- Шапка (header) ----- */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: #18181b;
+      padding: 0 20px;
+      height: 60px;
+      border-bottom: 1px solid #2d2d32;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+      flex-shrink: 0;
+    }
+
+    .logo-area {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .logo {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: #bf94ff; /* фиолетовый акцент tcktv */
+      text-shadow: 0 0 8px rgba(191,148,255,0.5);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .logo i { margin-right: 6px; color: #a970ff; }
+    .logo:hover { color: #d9b8ff; }
+
+    .nav-links {
+      display: flex;
+      gap: 8px;
+    }
+
+    .nav-links a {
+      color: #efeff1;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 16px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      transition: 0.15s;
+    }
+    .nav-links a i { margin-right: 6px; }
+    .nav-links a:hover { background-color: #2d2d32; }
+    .nav-links a.active { background-color: #3a3a40; }
+
+    .search-wrapper {
+      display: flex;
+      align-items: center;
+      background-color: #1f1f23;
+      border-radius: 24px;
+      padding: 0 12px;
+      border: 1px solid #3f3f46;
+      width: 320px;
+    }
+    .search-wrapper i {
+      color: #a0a0a8;
+      margin-right: 8px;
+    }
+    .search-wrapper input {
+      background: transparent;
+      border: none;
+      color: #efeff1;
+      font-size: 15px;
+      padding: 10px 0;
+      width: 100%;
+      outline: none;
+    }
+    .search-wrapper input::placeholder {
+      color: #76767a;
+    }
+
+    .user-actions {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      color: #dedee3;
+    }
+    .user-actions i {
+      font-size: 20px;
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 50%;
+      transition: background 0.2s;
+    }
+    .user-actions i:hover { background-color: #2d2d32; }
+    .avatar-small {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #9147ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      color: white;
+      cursor: pointer;
+      border: 2px solid #5c5c61;
+    }
+
+    /* ----- Основной контент (боковая панель + главная) ----- */
+    .main-layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ----- Левая боковая панель (каналы) ----- */
+    .sidebar {
+      width: 260px;
+      background-color: #1f1f23;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 8px;
+      border-right: 1px solid #2d2d32;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+
+    .sidebar-header {
+      padding: 0 8px 12px 8px;
+      font-weight: 600;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #adadb8;
+    }
+
+    .channel-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .channel-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s;
+      color: #dedee3;
+    }
+    .channel-item:hover { background-color: #2d2d32; }
+    .channel-item.active-channel {
+      background-color: #3a3a40;
+      border-left: 3px solid #bf94ff;
+    }
+
+    .channel-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #3f3f46;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      color: white;
+      font-size: 16px;
+      position: relative;
+    }
+    .live-badge-side {
+      position: absolute;
+      bottom: -2px;
+      right: -2px;
+      background: #eb0400;
+      border: 2px solid #1f1f23;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    .channel-info h4 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    .channel-info p {
+      font-size: 12px;
+      color: #adadb8;
+    }
+
+    /* ----- Центральная область (стрим + чат + сетка) ----- */
+    .content-area {
+      flex: 1;
+      background-color: #0e0e10;
+      overflow-y: auto;
+      padding: 20px 24px 24px 24px;
+    }
+
+    /* Блок плеера + чата */
+    .stream-player-section {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 28px;
+    }
+
+    .player-container {
+      flex: 2.5;
+      min-width: 0;
+    }
+
+    .video-frame {
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+      aspect-ratio: 16 / 9;
+    }
+    .video-frame iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    .stream-info {
+      margin-top: 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .streamer-avatar-large {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: #9147ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 24px;
+      color: white;
+      flex-shrink: 0;
+    }
+    .stream-details h2 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .stream-details .streamer-name {
+      color: #bf94ff;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .stream-tags {
+      display: flex;
+      gap: 8px;
+    }
+    .tag {
+      background: #2d2d32;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+      color: #dedee3;
+    }
+
+    /* Чат (правый блок) */
+    .chat-panel {
+      flex: 1.2;
+      background-color: #18181b;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid #2d2d32;
+      overflow: hidden;
+      min-width: 280px;
+    }
+
+    .chat-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid #2d2d32;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+    }
+    .chat-header i { color: #a970ff; }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 200px;
+      max-height: 340px;
+    }
+
+    .message {
+      display: flex;
+      gap: 10px;
+      font-size: 14px;
+    }
+    .msg-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #53535f;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .msg-content .msg-user {
+      font-weight: 600;
+      color: #bf94ff;
+    }
+    .msg-time {
+      color: #8a8a93;
+      font-size: 12px;
+      margin-left: 8px;
+    }
+    .msg-text { color: #efeff1; }
+
+    .chat-input-area {
+      padding: 12px 16px;
+      border-top: 1px solid #2d2d32;
+      display: flex;
+      gap: 8px;
+    }
+    .chat-input-area input {
+      flex: 1;
+      background: #1f1f23;
+      border: 1px solid #3f3f46;
+      border-radius: 20px;
+      padding: 10px 16px;
+      color: white;
+      outline: none;
+    }
+    .chat-input-area button {
+      background: #9147ff;
+      border: none;
+      color: white;
+      border-radius: 20px;
+      padding: 0 18px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .chat-input-area button:hover { background: #772ce8; }
+
+    /* Сетка стримов (Live channels) */
+    .live-section-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .live-section-title i { color: #eb0400; }
+
+    .stream-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    .stream-card {
+      background: #18181b;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s;
+      border: 1px solid #2d2d32;
+    }
+    .stream-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+      border-color: #5c5c61;
+    }
+
+    .card-thumb {
+      aspect-ratio: 16/9;
+      background: #0e0e10;
+      position: relative;
+    }
+    .card-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .live-label {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: #eb0400;
+      color: white;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .viewers {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      background: rgba(0,0,0,0.7);
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 12px;
+      backdrop-filter: blur(4px);
+    }
+
+    .card-info {
+      padding: 12px;
+      display: flex;
+      gap: 10px;
+    }
+    .card-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #3f3f46;
+      flex-shrink: 0;
+    }
+    .card-text h4 {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-text .streamer {
+      color: #adadb8;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .card-text .category {
+      color: #a970ff;
+      font-size: 12px;
+    }
+
+    /* Адаптив */
+    @media (max-width: 1000px) {
+      .stream-player-section { flex-direction: column; }
+      .sidebar { width: 80px; }
+      .channel-info { display: none; }
+      .channel-item { justify-content: center; }
+      .sidebar-header { text-align: center; font-size: 0; }
+      .sidebar-header::after { content: "📺"; font-size: 20px; }
+    }
+    @media (max-width: 700px) {
+      .search-wrapper { width: 200px; }
+      .nav-links a span { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- Верхняя панель -->
+  <header class="top-bar">
+    <div class="logo-area">
+      <div class="logo"><i class="fas fa-tv"></i> tcktv</div>
+      <nav class="nav-links">
+        <a href="#" class="active"><i class="fas fa-users"></i> <span>Подписки</span></a>
+        <a href="#"><i class="fas fa-compass"></i> <span>Обзор</span></a>
+      </nav>
+    </div>
+    <div class="search-wrapper">
+      <i class="fas fa-search"></i>
+      <input type="text" placeholder="Поиск стримов, игр...">
+    </div>
+    <div class="user-actions">
+      <i class="fas fa-crown"></i>
+      <i class="fas fa-inbox"></i>
+      <div class="avatar-small">U</div>
+    </div>
+  </header>
+
+  <!-- Главная область -->
+  <div class="main-layout">
+    <!-- Боковая панель (рекомендуемые каналы) -->
+    <aside class="sidebar">
+      <div class="sidebar-header">Рекомендуемые каналы</div>
+      <div class="channel-list" id="channelList"></div>
+    </aside>
+
+    <!-- Центральный контент -->
+    <main class="content-area">
+      <!-- Плеер + чат -->
+      <div class="stream-player-section">
+        <div class="player-container">
+          <div class="video-frame" id="playerFrame">
+            <!-- YouTube плеер будет вставлен через JS -->
+          </div>
+          <div class="stream-info" id="streamInfo">
+            <!-- динамическое обновление -->
+          </div>
+        </div>
+
+        <!-- Чат -->
+        <div class="chat-panel" id="chatPanel">
+          <div class="chat-header">
+            <span><i class="fas fa-comment-dots"></i> Чат стрима</span>
+            <span><i class="fas fa-users"></i> 2.4k</span>
+          </div>
+          <div class="chat-messages" id="chatMessages"></div>
+          <div class="chat-input-area">
+            <input type="text" placeholder="Отправить сообщение" id="chatInput">
+            <button id="sendChatBtn"><i class="far fa-paper-plane"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Заголовок сетки -->
+      <div class="live-section-title">
+        <i class="fas fa-circle"></i> Прямые трансляции · <span id="liveCount">8</span>
+      </div>
+
+      <!-- Сетка карточек -->
+      <div class="stream-grid" id="streamGrid"></div>
+    </main>
+  </div>
+</div>
+
+<script>
+  (function() {
+    "use strict";
+
+    // ---------- ДАННЫЕ (моковые стримы) ----------
+    const streamsData = [
+      {
+        id: 'str1',
+        streamer: 'GamerPro_',
+        title: '🔥 РАНКЕД · Киберспорт · Дорога к топ-500',
+        category: 'VALORANT',
+        viewers: 12400,
+        avatarColor: '#e34b9b',
+        avatarLetter: 'G',
+        thumbnail: 'https://placecats.com/640/360?random=1', // заглушка (котик)
+        youtubeId: 'jfKfPfyJRdk', // lofi girl live (популярный стрим)
+        tags: ['FPS', 'Ранкед'],
+        chat: [
+          { user: 'Striker', color: '#e34b9b', text: 'Го в катку!', time: '12:34' },
+          { user: 'Nightbot', color: '#a970ff', text: 'Подпишись на твич!', time: '12:35' }
+        ]
+      },
+      {
+        id: 'str2',
+        streamer: 'CodeWithMe',
+        title: '💻 Веб-разработка · React + Tailwind · Живой кодинг',
+        category: 'Software & Game Dev',
+        viewers: 3400,
+        avatarColor: '#2ecc71',
+        avatarLetter: 'C',
+        thumbnail: 'https://placecats.com/640/360?random=2',
+        youtubeId: '5qap5aO4i9A', // lo-fi для программирования
+        tags: ['Программирование', 'Обучение'],
+        chat: [
+          { user: 'DevDuck', color: '#2ecc71', text: 'Какой плагин используешь?', time: '09:12' }
+        ]
+      },
+      {
+        id: 'str3',
+        streamer: 'JustChatting',
+        title: '🎤 Общение · отвечаю на вопросы · chill',
+        category: 'Just Chatting',
+        viewers: 8900,
+        avatarColor: '#f1c40f',
+        avatarLetter: 'J',
+        thumbnail: 'https://placecats.com/640/360?random=3',
+        youtubeId: 'DWcJFNfaw9c', // еще один lo-fi
+        tags: ['IRL', 'Общение'],
+        chat: [
+          { user: 'Viewer123', color: '#f1c40f', text: 'Привет из Москвы!', time: '20:05' }
+        ]
+      },
+      {
+        id: 'str4',
+        streamer: 'MinecraftMaster',
+        title: '⛏️ Minecraft · Строим мега-базу на выживании',
+        category: 'Minecraft',
+        viewers: 15300,
+        avatarColor: '#9b59b6',
+        avatarLetter: 'M',
+        thumbnail: 'https://placecats.com/640/360?random=4',
+        youtubeId: 'n_Dv4JMiwK8', // longplay
+        tags: ['Выживание', 'Строительство'],
+        chat: [
+          { user: 'Crafter', color: '#9b59b6', text: 'Красивая башня!', time: '15:22' }
+        ]
+      },
+      {
+        id: 'str5',
+        streamer: 'SpeedRun_Queen',
+        title: '⚡ Спидран Elden Ring any% · мировой рекорд?',
+        category: 'Elden Ring',
+        viewers: 6700,
+        avatarColor: '#e67e22',
+        avatarLetter: 'S',
+        thumbnail: 'https://placecats.com/640/360?random=5',
+        youtubeId: '1k37O_m0qWw', // элден ринг стрим
+        tags: ['Спидран', 'Souls-like'],
+        chat: []
+      }
+    ];
+
+    // Текущий выбранный стрим
+    let currentStream = streamsData[0];
+
+    // DOM элементы
+    const playerFrame = document.getElementById('playerFrame');
+    const streamInfoDiv = document.getElementById('streamInfo');
+    const chatMessagesDiv = document.getElementById('chatMessages');
+    const channelListDiv = document.getElementById('channelList');
+    const streamGridDiv = document.getElementById('streamGrid');
+    const liveCountSpan = document.getElementById('liveCount');
+    const chatInput = document.getElementById('chatInput');
+    const sendBtn = document.getElementById('sendChatBtn');
+
+    // ---------- ФУНКЦИИ ОТРИСОВКИ ----------
+    function renderPlayer(stream) {
+      // Вставка iframe YouTube (с автовоспроизведением? mute для авто play)
+      const ytId = stream.youtubeId;
+      playerFrame.innerHTML = `
+        <iframe 
+          src="https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&controls=1&modestbranding=1&rel=0" 
+          allow="autoplay; encrypted-media; picture-in-picture" 
+          allowfullscreen>
+        </iframe>
+      `;
+    }
+
+    function renderStreamInfo(stream) {
+      streamInfoDiv.innerHTML = `
+        <div class="streamer-avatar-large" style="background: ${stream.avatarColor};">${stream.avatarLetter}</div>
+        <div class="stream-details">
+          <h2>${stream.title}</h2>
+          <div class="streamer-name">${stream.streamer} · ${stream.viewers.toLocaleString()} зрителей</div>
+          <div class="stream-tags">
+            <span class="tag">${stream.category}</span>
+            ${stream.tags.map(t => `<span class="tag">${t}</span>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderChat(stream) {
+      if (!stream.chat || stream.chat.length === 0) {
+        // добавим пару сообщений для демо
+        stream.chat = [
+          { user: 'tcktv_user', color: '#bf94ff', text: 'Всем привет! Крутой стрим', time: 'только что' },
+          { user: 'Moderator', color: '#2ecc71', text: 'Соблюдайте правила чата', time: '12:01' }
+        ];
+      }
+      let html = '';
+      stream.chat.forEach(msg => {
+        html += `
+          <div class="message">
+            <div class="msg-avatar" style="background: ${msg.color || '#53535f'};">${msg.user.charAt(0).toUpperCase()}</div>
+            <div class="msg-content">
+              <span class="msg-user" style="color: ${msg.color};">${msg.user}</span>
+              <span class="msg-time">${msg.time}</span>
+              <div class="msg-text">${msg.text}</div>
+            </div>
+          </div>
+        `;
+      });
+      chatMessagesDiv.innerHTML = html;
+      chatMessagesDiv.scrollTop = chatMessagesDiv.scrollHeight;
+    }
+
+    // Обновление всего UI при смене стрима
+    function setActiveStream(stream) {
+      currentStream = stream;
+      renderPlayer(stream);
+      renderStreamInfo(stream);
+      renderChat(stream);
+
+      // Подсветка активного канала в сайдбаре
+      document.querySelectorAll('.channel-item').forEach(el => {
+        el.classList.remove('active-channel');
+        if (el.dataset.streamId === stream.id) {
+          el.classList.add('active-channel');
+        }
+      });
+    }
+
+    // Отрисовка сайдбара (список каналов)
+    function renderSidebar() {
+      let html = '';
+      streamsData.forEach(s => {
+        html += `
+          <div class="channel-item" data-stream-id="${s.id}">
+            <div class="channel-avatar" style="background: ${s.avatarColor};">
+              ${s.avatarLetter}
+              <span class="live-badge-side"></span>
+            </div>
+            <div class="channel-info">
+              <h4>${s.streamer}</h4>
+              <p>${s.category} · ${(s.viewers/1000).toFixed(1)}k</p>
+            </div>
+          </div>
+        `;
+      });
+      channelListDiv.innerHTML = html;
+
+      // Привязка событий клика
+      document.querySelectorAll('.channel-item').forEach(el => {
+        el.addEventListener('click', (e) => {
+          const id = el.dataset.streamId;
+          const stream = streamsData.find(s => s.id === id);
+          if (stream) setActiveStream(stream);
+        });
+      });
+    }
+
+    // Отрисовка сетки карточек
+    function renderGrid() {
+      let html = '';
+      streamsData.forEach(s => {
+        html += `
+          <div class="stream-card" data-stream-id="${s.id}">
+            <div class="card-thumb">
+              <img src="${s.thumbnail}" alt="${s.title}">
+              <span class="live-label">LIVE</span>
+              <span class="viewers"><i class="fas fa-user"></i> ${s.viewers.toLocaleString()}</span>
+            </div>
+            <div class="card-info">
+              <div class="card-avatar" style="background: ${s.avatarColor};"></div>
+              <div class="card-text">
+                <h4>${s.title}</h4>
+                <div class="streamer">${s.streamer}</div>
+                <div class="category">${s.category}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      streamGridDiv.innerHTML = html;
+      liveCountSpan.textContent = streamsData.length;
+
+      // Клик по карточке
+      document.querySelectorAll('.stream-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const id = card.dataset.streamId;
+          const stream = streamsData.find(s => s.id === id);
+          if (stream) setActiveStream(stream);
+        });
+      });
+    }
+
+    // Имитация отправки сообщения в чат
+    function addChatMessage(userText) {
+      if (!userText.trim()) return;
+      const newMsg = {
+        user: 'Вы',
+        color: '#bf94ff',
+        text: userText,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      currentStream.chat.push(newMsg);
+      renderChat(currentStream);
+      chatInput.value = '';
+    }
+
+    // ---------- ИНИЦИАЛИЗАЦИЯ ----------
+    function init() {
+      renderSidebar();
+      renderGrid();
+      // Установить начальный стрим (первый)
+      setActiveStream(streamsData[0]);
+
+      // Обработчик отправки чата
+      sendBtn.addEventListener('click', () => addChatMessage(chatInput.value));
+      chatInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          addChatMessage(chatInput.value);
+        }
+      });
+    }
+
+    init();
+  })();
+</script>
+</body>
+</html>
+```
